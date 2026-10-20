@@ -1,0 +1,17 @@
+data/
+*.csv
+*.json
+*.jsonl
+*.mp4
+*.parquet
+
+__pycache__/
+.env
+logs/
+airflow-webserver.pid
+airflow.db
+airflow.cfg
+
+derby.log
+
+.vscode/
