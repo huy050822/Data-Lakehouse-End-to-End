@@ -71,7 +71,7 @@ services:
 
   # 5. Hệ thống lưu trữ MinIO (Tầng Bronze & Lakehouse)
   minio:
-    image: minio/minio
+    image: pgsty/minio:latest
     ports:
       - "9000:9000"  # Cổng API
       - "9001:9001"  # Cổng UI (Console)
