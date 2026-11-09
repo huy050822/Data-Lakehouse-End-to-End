@@ -8,6 +8,9 @@ x-airflow-common: &airflow-common
     AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
     AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
     AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'true'
+    _PIP_ADDITIONAL_REQUIREMENTS: 'minio'
+    AIRFLOW__WEBSERVER__SECRET_KEY: 'this_is_a_very_secret_key'
+    AIRFLOW__API__AUTH_BACKENDS: 'airflow.api.auth.backend.basic_auth,airflow.api.auth.backend.session'
   volumes:
     - ./dags:/opt/airflow/dags
     - ./logs:/opt/airflow/logs
@@ -31,6 +34,8 @@ services:
       retries: 5
     ports:
       - "5432:5432"
+    volumes:              
+      - postgres_data:/var/lib/postgresql/data  
 
   # 2. Khởi tạo Database và User Admin cho Airflow
   airflow-init:
@@ -69,7 +74,18 @@ services:
       airflow-init:
         condition: service_completed_successfully
 
-  # 5. Hệ thống lưu trữ MinIO (Tầng Bronze & Lakehouse)
+  # 5. Trino Distributed SQL Query Engine
+  trino:
+    image: trinodb/trino:latest
+    container_name: trino-coordinator
+    ports:
+      - "8081:8080"
+    volumes:
+      - ./trino/etc/catalog:/etc/trino/catalog
+    depends_on:
+      - minio
+
+  # 6. MinIO S3 Object Storage (Bronze & Lakehouse Zone)
   minio:
     image: pgsty/minio:latest
     ports:
@@ -82,5 +98,26 @@ services:
     volumes:
       - minio_data:/data
 
+  # 7. Apache Superset (Build từ requirements-local.txt)
+  superset:
+    build: .
+    container_name: superset
+    ports:
+      - "8088:8088"
+    environment:
+      - SUPERSET_LOAD_EXAMPLES=no
+      - SUPERSET_SECRET_KEY=zFH8sT3vW7xZ9qK2mP5dF1gH4jL6bN8vC1xQ3zE5rT7yU9iO2pA4sD6fG8hJ0kL=
+      - SUPERSET_HOME=/app/superset_home
+      - SESSION_COOKIE_SAMESITE=Lax
+      - SESSION_COOKIE_SECURE=False
+      - PERMANENT_SESSION_LIFETIME=86400
+    volumes:
+      - superset_home:/app/superset_home
+    depends_on:
+      - trino
+    restart: unless-stopped
+
 volumes:
   minio_data:
+  superset_home:
+  postgres_data:
