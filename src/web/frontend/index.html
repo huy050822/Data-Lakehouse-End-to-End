@@ -4,181 +4,698 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Hệ Thống Quản Lý Dữ Liệu Tập Trung</title>
+
     <!-- Tích hợp Tailwind CSS qua CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Ép Tailwind tạo sẵn các class màu trạng thái -->
+    <script>
+        tailwind.config = {
+            safelist: [
+                'text-green-600',
+                'text-red-600',
+                'text-blue-600'
+            ]
+        }
+    </script>
+
     <!-- Gọi file CSS riêng -->
     <link rel="stylesheet" href="style.css">
 </head>
-<body class="text-gray-900">
 
-    <!-- Bắt đầu phần Banner Header -->
-    <div class="w-full bg-[#1e61c3] bg-cover bg-center" style="background-image: url('banner-background.jpg');">
-        <div class="max-w-7xl mx-auto flex items-center py-4 px-6 h-[110px]">
-            <img src="DNG_icon.png" alt="Logo" class="h-24 w-24 object-contain mr-4 rounded-full bg-white/20">
-            
-        
+<body class="text-gray-900 bg-gray-100 relative">
+
+    <!-- MÀN HÌNH ĐĂNG NHẬP -->
+    <div id="login-screen" class="fixed inset-0 bg-[#1e61c3] z-50 flex items-center justify-center">
+        <div class="bg-white p-8 rounded-lg shadow-2xl w-96">
+            <div class="text-center mb-6">
+                <img src="DNG_icon.png" alt="Logo" class="h-20 w-20 mx-auto mb-2 rounded-full bg-blue-50">
+
+                <h2 class="text-xl font-bold text-[#1565c0]">
+                    CỔNG ĐIỀU HÀNH DỮ LIỆU
+                </h2>
+
+                <p class="text-sm text-gray-500">
+                    Vui lòng đăng nhập để tiếp tục
+                </p>
+            </div>
+
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">
+                        Tài khoản
+                    </label>
+
+                    <input
+                        type="text"
+                        id="username"
+                        class="w-full border border-gray-300 p-2 rounded focus:ring-2 focus:ring-[#1565c0] focus:outline-none"
+                        required
+                    >
+                </div>
+
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-1">
+                        Mật khẩu
+                    </label>
+
+                    <input
+                        type="password"
+                        id="password"
+                        class="w-full border border-gray-300 p-2 rounded focus:ring-2 focus:ring-[#1565c0] focus:outline-none"
+                        required
+                    >
+                </div>
+
+                <button
+                    type="submit"
+                    class="w-full bg-[#1565c0] text-white font-bold py-2 rounded hover:bg-[#114a91] transition"
+                >
+                    ĐĂNG NHẬP
+                </button>
+            </form>
         </div>
     </div>
 
-    <!-- Thanh Menu Navbar -->
-    <nav class="bg-[#1565c0] text-white shadow-md">
-        <div class="max-w-7xl mx-auto flex flex-wrap items-center">
-            <a href="#" class="px-5 py-3 font-bold text-[13px] uppercase hover:bg-blue-700 transition-colors">Trang chủ</a>
-            
-            <!-- Dropdown Giới thiệu -->
-            <div class="relative group">
-                <a href="#" class="px-5 py-3 font-bold text-[13px] uppercase flex items-center hover:bg-blue-700 cursor-pointer">
-                    Giới thiệu
-                    <svg class="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
-                </a>
-                <div class="absolute left-0 top-full hidden group-hover:block w-56 bg-[#1a68c9] border-t-2 border-white z-50 shadow-xl">
-                    <a href="#" class="block px-4 py-2.5 text-[13px] font-bold text-white uppercase border-b border-blue-400/30 hover:bg-[#1154aa]">Tổng quan</a>
-                    <a href="#" class="block px-4 py-2.5 text-[13px] font-bold text-white uppercase border-b border-blue-400/30 hover:bg-[#1154aa]">Sơ đồ tổ chức</a>
-                    <a href="#" class="block px-4 py-2.5 text-[13px] font-bold text-white uppercase border-b border-blue-400/30 hover:bg-[#1154aa]">Lãnh đạo</a>
-                    <a href="#" class="block px-4 py-2.5 text-[13px] font-bold text-white uppercase hover:bg-[#1154aa]">Các đơn vị trực thuộc</a>
+
+    <!-- ỨNG DỤNG CHÍNH -->
+    <div id="main-app" class="hidden">
+
+        <!-- BANNER HEADER -->
+        <div
+            class="w-full bg-[#1e61c3] bg-cover bg-center"
+            style="background-image: url('banner-background.jpg');"
+        >
+            <div class="max-w-7xl mx-auto flex items-center py-4 px-6 h-[110px] justify-between">
+
+                <div class="flex items-center">
+                    <img
+                        src="DNG_icon.png"
+                        alt="Logo"
+                        class="h-24 w-24 object-contain mr-4 rounded-full bg-white/20"
+                    >
                 </div>
-            </div>
 
-            <a href="#" class="px-5 py-3 font-bold text-[13px] uppercase hover:bg-blue-700 transition-colors">Lịch công tác</a>
-            <a href="#" class="px-5 py-3 font-bold text-[13px] uppercase hover:bg-blue-700 transition-colors">Tin tức sự kiện</a>
-            
-            <!-- Dropdown Văn bản QPPL (Đã cập nhật theo ảnh mới) -->
-            <div class="relative group">
-                <!-- Thêm group-hover:text-[#ffcc00] để chữ đổi màu vàng khi hover -->
-                <a href="#" class="px-5 py-3 font-bold text-[13px] uppercase flex items-center hover:bg-blue-700 group-hover:text-[#ffcc00] cursor-pointer transition-colors">
-                    Văn bản QPPL
-                    <svg class="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                <!-- Nút Đăng xuất -->
+                <button
+                    id="logout-btn"
+                    class="bg-red-500/80 hover:bg-red-600 text-white px-4 py-2 text-sm font-bold rounded shadow border border-white/30 transition"
+                >
+                    Đăng xuất
+                </button>
+
+            </div>
+        </div>
+
+
+        <!-- THANH MENU NAVBAR -->
+        <nav class="bg-[#1565c0] text-white shadow-md">
+            <div class="max-w-7xl mx-auto flex flex-wrap items-center">
+
+                <a
+                    href="#"
+                    class="px-5 py-3 font-bold text-[13px] uppercase hover:bg-blue-700 transition-colors"
+                >
+                    Trang chủ
                 </a>
-                <!-- Sub-menu Văn bản QPPL -->
-                <div class="absolute left-0 top-full hidden group-hover:block w-56 bg-[#1a68c9] border-t-2 border-white z-50 shadow-xl">
-                    <a href="#" class="block px-4 py-2.5 text-[13px] font-bold text-white uppercase border-b border-blue-400/30 hover:bg-[#1154aa]">Văn bản trung ương</a>
-                    <a href="#" class="block px-4 py-2.5 text-[13px] font-bold text-white uppercase hover:bg-[#1154aa]">Văn bản thành phố</a>
+
+                <!-- Dropdown Giới thiệu -->
+                <div class="relative group">
+
+                    <a
+                        href="#"
+                        class="px-5 py-3 font-bold text-[13px] uppercase flex items-center hover:bg-blue-700 cursor-pointer"
+                    >
+                        Giới thiệu
+
+                        <svg class="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                stroke-width="2"
+                                d="M19 9l-7 7-7-7"
+                            ></path>
+                        </svg>
+                    </a>
+
+                    <div class="absolute left-0 top-full hidden group-hover:block w-56 bg-[#1a68c9] border-t-2 border-white z-50 shadow-xl">
+
+                        <a
+                            href="#"
+                            class="block px-4 py-2.5 text-[13px] font-bold text-white uppercase border-b border-blue-400/30 hover:bg-[#1154aa]"
+                        >
+                            Tổng quan
+                        </a>
+
+                        <a
+                            href="#"
+                            class="block px-4 py-2.5 text-[13px] font-bold text-white uppercase border-b border-blue-400/30 hover:bg-[#1154aa]"
+                        >
+                            Sơ đồ tổ chức
+                        </a>
+
+                        <a
+                            href="#"
+                            class="block px-4 py-2.5 text-[13px] font-bold text-white uppercase border-b border-blue-400/30 hover:bg-[#1154aa]"
+                        >
+                            Lãnh đạo
+                        </a>
+
+                        <a
+                            href="#"
+                            class="block px-4 py-2.5 text-[13px] font-bold text-white uppercase hover:bg-[#1154aa]"
+                        >
+                            Các đơn vị trực thuộc
+                        </a>
+
+                    </div>
                 </div>
+
+
+                <a
+                    href="#"
+                    class="px-5 py-3 font-bold text-[13px] uppercase hover:bg-blue-700 transition-colors"
+                >
+                    Lịch công tác
+                </a>
+
+                <a
+                    href="#"
+                    class="px-5 py-3 font-bold text-[13px] uppercase hover:bg-blue-700 transition-colors"
+                >
+                    Tin tức sự kiện
+                </a>
+
+
+                <!-- Dropdown Văn bản QPPL -->
+                <div class="relative group">
+
+                    <a
+                        href="#"
+                        class="px-5 py-3 font-bold text-[13px] uppercase flex items-center hover:bg-blue-700 group-hover:text-[#ffcc00] cursor-pointer transition-colors"
+                    >
+                        Văn bản QPPL
+
+                        <svg class="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                stroke-width="2"
+                                d="M19 9l-7 7-7-7"
+                            ></path>
+                        </svg>
+                    </a>
+
+                    <div class="absolute left-0 top-full hidden group-hover:block w-56 bg-[#1a68c9] border-t-2 border-white z-50 shadow-xl">
+
+                        <a
+                            href="#"
+                            class="block px-4 py-2.5 text-[13px] font-bold text-white uppercase border-b border-blue-400/30 hover:bg-[#1154aa]"
+                        >
+                            Văn bản trung ương
+                        </a>
+
+                        <a
+                            href="#"
+                            class="block px-4 py-2.5 text-[13px] font-bold text-white uppercase hover:bg-[#1154aa]"
+                        >
+                            Văn bản thành phố
+                        </a>
+
+                    </div>
+                </div>
+
+
+                <a
+                    href="#"
+                    class="px-5 py-3 font-bold text-[13px] uppercase hover:bg-blue-700 transition-colors"
+                >
+                    Liên hệ
+                </a>
+
             </div>
+        </nav>
 
-            <a href="#" class="px-5 py-3 font-bold text-[13px] uppercase hover:bg-blue-700 transition-colors">Liên hệ</a>
-        </div>
-    </nav>
-    <!-- Kết thúc Header -->
 
-    <!-- Thanh tiêu đề chức năng phụ -->
-    <div class="max-w-7xl mx-auto bg-white mt-4 border-b border-gray-200 px-6 py-3 flex justify-between items-center shadow-sm">
-        <h2 class="text-xl font-bold text-gray-800">Hệ thống Tiếp nhận Dữ liệu Điều hành Thông minh</h2>
-        <div class="text-sm text-gray-600 flex items-center gap-3">
-            <span id="current-date"></span>
-            <span class="text-gray-300">|</span>
-            <a href="#" class="text-blue-700 font-bold hover:underline">Quản trị viên</a>
-        </div>
-    </div>
+        <!-- THANH TIÊU ĐỀ CHỨC NĂNG -->
+        <div class="max-w-7xl mx-auto bg-white mt-4 border-b border-gray-200 px-6 py-3 flex justify-between items-center shadow-sm">
 
-    <!-- Layout chính chứa Dropzone và DB Form -->
-    <div class="max-w-7xl mx-auto mt-4 flex gap-4 mb-10">
-        
-        <!-- Sidebar Menu -->
-        <aside class="w-1/4 bg-white border border-gray-300 shadow-sm h-fit">
-            <div class="bg-[#1565c0] text-white px-4 py-2.5 font-bold uppercase border-b border-gray-400 text-sm">
-                Danh mục quản lý
-            </div>
-            <ul class="flex flex-col">
-                <li><a href="#" class="block px-4 py-3 border-b border-gray-200 hover:bg-blue-50 text-[#1565c0] font-bold bg-blue-50/50">Nhập dữ liệu</a></li>
-                <li><a href="#" class="block px-4 py-3 border-b border-gray-200 hover:bg-gray-50 text-gray-700 font-bold">Kết nối Cơ sở dữ liệu</a></li>
-                <li><a href="#" class="block px-4 py-3 border-b border-gray-200 hover:bg-gray-50 text-gray-700 font-bold">Bảng thống kê</a></li>
-                <li><a href="#" class="block px-4 py-3 hover:bg-gray-50 text-gray-700 font-bold">Cài đặt hệ thống</a></li>
-            </ul>
-        </aside>
-
-        <!-- Main Content -->
-        <main class="w-3/4 bg-white border border-gray-300 shadow-sm p-6">
-            
-            <h2 class="text-lg font-bold text-[#1565c0] uppercase border-b-2 border-[#1565c0] pb-2 mb-6">
-                Nhập liệu & Đồng bộ CSDL
+            <h2 class="text-xl font-bold text-gray-800">
+                Hệ thống Tiếp nhận Dữ liệu Điều hành Thông minh
             </h2>
 
-            <!-- Vùng Dropzone (Kéo thả file) -->
-            <div class="mb-8">
-                <h3 class="font-bold text-gray-800 mb-2">1. Tải lên tập tin (Excel, CSV, JSON)</h3>
-                
-                <!-- ĐỔI <div> thành <label> và thêm thuộc tính for="file-input", thêm class "block" -->
-                <div id="dropzone" class="border-2 border-dashed border-gray-400 bg-gray-50 p-10 text-center cursor-pointer hover:bg-blue-50 hover:border-[#1565c0] transition-colors rounded-sm">
-                    <p class="text-gray-600 mb-2 font-bold">Kéo thả tập tin vào đây hoặc nhấp để chọn</p>
-                    <p class="text-sm text-gray-500">Hỗ trợ định dạng: .xlsx, .csv, .json (Tối đa 50MB)</p>
-                </div>
-                
-                <!-- Input vẫn giữ nguyên -->
-                <input type="file" id="file-input" class="hidden" accept=".csv, .xlsx, .json" multiple />
-                
-                <div id="file-list" class="mt-3 text-sm text-green-700 font-bold"></div>
-            </div>
+            <div class="text-sm text-gray-600 flex items-center gap-3">
 
-            <!-- Form kết nối DB -->
-            <div class="mb-8 border border-gray-200 p-5 bg-[#f9fafb] rounded-sm">
-                <h3 class="font-bold text-gray-800 mb-4">2. Thông tin kết nối Cơ sở dữ liệu bên ngoài</h3>
-                <form id="db-form" class="grid grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-sm font-bold mb-1 text-gray-700">Máy chủ (Host) <span class="text-red-500">*</span></label>
-                        <input type="text" placeholder="VD: 192.168.1.10" class="w-full border border-gray-300 p-2 focus:outline-none focus:border-[#1565c0] focus:ring-1 focus:ring-[#1565c0]" required>
-                    </div>
-                    <div>
-                        <label class="block text-sm font-bold mb-1 text-gray-700">Cổng (Port) <span class="text-red-500">*</span></label>
-                        <input type="text" placeholder="VD: 3306" class="w-full border border-gray-300 p-2 focus:outline-none focus:border-[#1565c0] focus:ring-1 focus:ring-[#1565c0]" required>
-                    </div>
-                    <div>
-                        <label class="block text-sm font-bold mb-1 text-gray-700">Tài khoản (Username) <span class="text-red-500">*</span></label>
-                        <input type="text" class="w-full border border-gray-300 p-2 focus:outline-none focus:border-[#1565c0] focus:ring-1 focus:ring-[#1565c0]" required>
-                    </div>
-                    <div>
-                        <label class="block text-sm font-bold mb-1 text-gray-700">Mật khẩu (Password) <span class="text-red-500">*</span></label>
-                        <input type="password" class="w-full border border-gray-300 p-2 focus:outline-none focus:border-[#1565c0] focus:ring-1 focus:ring-[#1565c0]" required>
-                    </div>
-                    <div class="col-span-2">
-                        <label class="block text-sm font-bold mb-1 text-gray-700">Tên CSDL (Database Name) <span class="text-red-500">*</span></label>
-                        <input type="text" class="w-full border border-gray-300 p-2 focus:outline-none focus:border-[#1565c0] focus:ring-1 focus:ring-[#1565c0]" required>
-                    </div>
-                    <div class="col-span-2 flex gap-3 mt-3">
-                        <button type="button" onclick="alert('Đang kiểm tra kết nối...')" class="bg-white text-gray-800 border border-gray-300 shadow-sm px-5 py-2 font-bold hover:bg-gray-50 transition-colors">
-                            Kiểm tra kết nối
-                        </button>
-                        <button type="submit" class="bg-[#1565c0] text-white border border-[#0d47a1] shadow-sm px-5 py-2 font-bold hover:bg-[#11529e] transition-colors">
-                            Lưu & Đồng bộ
-                        </button>
-                    </div>
-                </form>
-            </div>
+                <span id="current-date"></span>
 
-            <!-- Bảng xem trước dữ liệu -->
-            <div>
-                <div class="flex justify-between items-center mb-3">
-                    <h3 class="font-bold text-gray-800">3. Nhật ký cập nhật gần đây</h3>
-                    <button class="bg-[#1960b7] text-white px-3 py-1.5 text-sm font-bold hover:bg-[#114a91] shadow-sm">Tải lại dữ liệu</button>
-                </div>
-                <div class="overflow-x-auto shadow-sm">
-                    <table class="w-full text-left border-collapse table-bordered text-sm">
-                        <thead class="bg-[#f1f5f9] text-[#334155] font-bold uppercase text-center">
-                            <tr>
-                                <th class="w-12">STT</th>
-                                <th>Tên tập tin / Nguồn</th>
-                                <th>Người thao tác</th>
-                                <th>Thời gian</th>
-                                <th>Trạng thái</th>
-                            </tr>
-                        </thead>
-                        <tbody id="table-body">
-                            <!-- Dữ liệu render bằng Javascript -->
-                        </tbody>
-                    </table>
-                </div>
-                <!-- Phân trang -->
-                <div class="mt-4 flex justify-end items-center gap-2 text-sm">
-                    <span>Trang 1 / 5</span>
-                    <button class="border border-gray-300 px-3 py-1 bg-white hover:bg-gray-50">&lt; Trước</button>
-                    <button class="border border-gray-300 px-3 py-1 bg-white hover:bg-gray-50">Tiếp &gt;</button>
-                </div>
-            </div>
+                <span class="text-gray-300">|</span>
 
-        </main>
+                <!-- Tên người dùng sẽ được JavaScript cập nhật -->
+                <span id="user-display" class="text-blue-700 font-bold"></span>
+
+            </div>
+        </div>
+
+
+        <!-- LAYOUT CHÍNH -->
+        <div class="max-w-7xl mx-auto mt-4 flex gap-4 mb-10">
+
+            <!-- SIDEBAR MENU -->
+            <aside class="w-1/4 bg-white border border-gray-300 shadow-sm h-fit">
+
+                <div class="bg-[#1565c0] text-white px-4 py-2.5 font-bold uppercase border-b border-gray-400 text-sm">
+                    Danh mục quản lý
+                </div>
+
+                <ul class="flex flex-col">
+
+                    <li>
+                        <a
+                            href="#"
+                            id="menu-upload"
+                            onclick="showSection('upload-section', this); return false;"
+                            class="block px-4 py-3 border-b border-gray-200 hover:bg-blue-50 text-[#1565c0] font-bold bg-blue-50/50"
+                        >
+                            Nhập dữ liệu
+                        </a>
+                    </li>
+
+                    <li>
+                        <a
+                            href="#"
+                            id="menu-database"
+                            onclick="showSection('database-section', this); return false;"
+                            class="block px-4 py-3 border-b border-gray-200 hover:bg-gray-50 text-gray-700 font-bold"
+                        >
+                            Kết nối Cơ sở dữ liệu
+                        </a>
+                    </li>
+
+                    <li>
+                        <a
+                            href="#"
+                            id="menu-statistics"
+                            onclick="showSection('statistics-section', this); return false;"
+                            class="block px-4 py-3 border-b border-gray-200 hover:bg-gray-50 text-gray-700 font-bold"
+                        >
+                            Bảng thống kê
+                        </a>
+                    </li>
+
+                    <li>
+                        <a
+                            href="#"
+                            id="menu-settings"
+                            onclick="showSection('settings-section', this); return false;"
+                            class="block px-4 py-3 hover:bg-gray-50 text-gray-700 font-bold"
+                        >
+                            Cài đặt hệ thống
+                        </a>
+                    </li>
+
+                </ul>
+            </aside>
+
+
+            <!-- MAIN CONTENT -->
+            <main class="w-3/4 bg-white border border-gray-300 shadow-sm p-6">
+
+
+                <!-- ===================================== -->
+                <!-- MỤC 1: NHẬP DỮ LIỆU -->
+                <!-- ===================================== -->
+
+                <section id="upload-section">
+
+                    <h2 class="text-lg font-bold text-[#1565c0] uppercase border-b-2 border-[#1565c0] pb-2 mb-6">
+                        Nhập liệu & Đồng bộ CSDL
+                    </h2>
+
+
+                    <!-- Vùng Dropzone -->
+                    <div class="mb-8">
+
+                        <h3 class="font-bold text-gray-800 mb-2">
+                            Tải lên tập tin (Excel, CSV, JSON)
+                        </h3>
+
+                        <div
+                            id="dropzone"
+                            class="border-2 border-dashed border-gray-400 bg-gray-50 p-10 text-center cursor-pointer hover:bg-blue-50 hover:border-[#1565c0] transition-colors rounded-sm"
+                        >
+                            <p class="text-gray-600 mb-2 font-bold">
+                                Kéo thả tập tin vào đây hoặc nhấp để chọn
+                            </p>
+
+                            <p class="text-sm text-gray-500">
+                                Hỗ trợ định dạng: .xlsx, .csv, .json (Tối đa 50MB)
+                            </p>
+                        </div>
+
+                        <input
+                            type="file"
+                            id="file-input"
+                            class="hidden"
+                            accept=".csv, .xlsx, .json"
+                            multiple
+                        >
+
+                        <div
+                            id="file-list"
+                            class="mt-3 text-sm text-green-700 font-bold"
+                        ></div>
+
+                    </div>
+
+
+                    <!-- BẢNG NHẬT KÝ CẬP NHẬT -->
+                    <div>
+
+                        <div class="flex justify-between items-center mb-3">
+
+                            <h3 class="font-bold text-gray-800">
+                                Nhật ký cập nhật gần đây
+                            </h3>
+
+                            <button
+                                id="reload-btn"
+                                class="bg-[#1960b7] text-white px-3 py-1.5 text-sm font-bold hover:bg-[#114a91] shadow-sm"
+                            >
+                                Tải lại dữ liệu
+                            </button>
+
+                        </div>
+
+
+                        <div class="overflow-x-auto shadow-sm">
+
+                            <table class="w-full text-left border-collapse table-bordered text-sm">
+
+                                <thead class="bg-[#f1f5f9] text-[#334155] font-bold uppercase text-center">
+
+                                    <tr>
+                                        <th class="w-12">STT</th>
+                                        <th>Tên tập tin</th>
+                                        <th>Người thao tác</th>
+                                        <th>Thời gian</th>
+                                        <th>Trạng thái</th>
+                                    </tr>
+
+                                </thead>
+
+                                <tbody id="table-body">
+                                    <!-- Dữ liệu render bằng Javascript -->
+                                </tbody>
+
+                            </table>
+
+                        </div>
+
+
+                        <!-- PHÂN TRANG -->
+                        <div class="mt-4 flex justify-end items-center gap-2 text-sm">
+
+                            <span id="page-info">
+                                Trang 1 / 5
+                            </span>
+
+                            <button
+                                id="prev-btn"
+                                class="border border-gray-300 px-3 py-1 bg-white hover:bg-gray-50"
+                            >
+                                &lt; Trước
+                            </button>
+
+                            <button
+                                id="next-btn"
+                                class="border border-gray-300 px-3 py-1 bg-white hover:bg-gray-50"
+                            >
+                                Tiếp &gt;
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                </section>
+
+
+                <!-- ===================================== -->
+                <!-- MỤC 2: KẾT NỐI CƠ SỞ DỮ LIỆU -->
+                <!-- ===================================== -->
+
+                <section id="database-section" class="hidden">
+
+                    <h2 class="text-lg font-bold text-[#1565c0] uppercase border-b-2 border-[#1565c0] pb-2 mb-6">
+                        Kết nối Cơ sở dữ liệu
+                    </h2>
+
+
+                    <!-- FORM KẾT NỐI DB -->
+                    <div class="border border-gray-200 p-5 bg-[#f9fafb] rounded-sm">
+
+                        <h3 class="font-bold text-gray-800 mb-4">
+                            Thông tin kết nối Cơ sở dữ liệu bên ngoài
+                        </h3>
+
+                        <form id="db-form" class="grid grid-cols-2 gap-4">
+
+                            <div>
+                                <label class="block text-sm font-bold mb-1 text-gray-700">
+                                    Máy chủ (Host)
+                                    <span class="text-red-500">*</span>
+                                </label>
+
+                                <input
+                                    type="text"
+                                    placeholder="VD: 192.168.1.10"
+                                    class="w-full border border-gray-300 p-2 focus:outline-none focus:border-[#1565c0] focus:ring-1 focus:ring-[#1565c0]"
+                                    required
+                                >
+                            </div>
+
+
+                            <div>
+                                <label class="block text-sm font-bold mb-1 text-gray-700">
+                                    Cổng (Port)
+                                    <span class="text-red-500">*</span>
+                                </label>
+
+                                <input
+                                    type="text"
+                                    placeholder="VD: 3306"
+                                    class="w-full border border-gray-300 p-2 focus:outline-none focus:border-[#1565c0] focus:ring-1 focus:ring-[#1565c0]"
+                                    required
+                                >
+                            </div>
+
+
+                            <div>
+                                <label class="block text-sm font-bold mb-1 text-gray-700">
+                                    Tài khoản (Username)
+                                    <span class="text-red-500">*</span>
+                                </label>
+
+                                <input
+                                    type="text"
+                                    class="w-full border border-gray-300 p-2 focus:outline-none focus:border-[#1565c0] focus:ring-1 focus:ring-[#1565c0]"
+                                    required
+                                >
+                            </div>
+
+
+                            <div>
+                                <label class="block text-sm font-bold mb-1 text-gray-700">
+                                    Mật khẩu (Password)
+                                    <span class="text-red-500">*</span>
+                                </label>
+
+                                <input
+                                    type="password"
+                                    class="w-full border border-gray-300 p-2 focus:outline-none focus:border-[#1565c0] focus:ring-1 focus:ring-[#1565c0]"
+                                    required
+                                >
+                            </div>
+
+
+                            <div class="col-span-2">
+
+                                <label class="block text-sm font-bold mb-1 text-gray-700">
+                                    Tên CSDL (Database Name)
+                                    <span class="text-red-500">*</span>
+                                </label>
+
+                                <input
+                                    type="text"
+                                    class="w-full border border-gray-300 p-2 focus:outline-none focus:border-[#1565c0] focus:ring-1 focus:ring-[#1565c0]"
+                                    required
+                                >
+
+                            </div>
+
+
+                            <div class="col-span-2 flex gap-3 mt-3">
+
+                                <button
+                                    type="button"
+                                    class="bg-white text-gray-800 border border-gray-300 shadow-sm px-5 py-2 font-bold hover:bg-gray-50 transition-colors"
+                                >
+                                    Kiểm tra kết nối
+                                </button>
+
+                                <button
+                                    type="submit"
+                                    class="bg-[#1565c0] text-white border border-[#0d47a1] shadow-sm px-5 py-2 font-bold hover:bg-[#11529e] transition-colors"
+                                >
+                                    Lưu & Đồng bộ
+                                </button>
+
+                            </div>
+
+                        </form>
+
+                    </div>
+
+                </section>
+
+
+                <!-- ===================================== -->
+                <!-- MỤC 3: BẢNG THỐNG KÊ -->
+                <!-- ===================================== -->
+
+                <section id="statistics-section" class="hidden">
+
+                    <h2 class="text-lg font-bold text-[#1565c0] uppercase border-b-2 border-[#1565c0] pb-2 mb-6">
+                        Bảng thống kê
+                    </h2>
+
+                    <div class="border border-gray-200 p-5 bg-[#f9fafb] rounded-sm">
+
+                        <h3 class="font-bold text-gray-800 mb-2">
+                            Thống kê dữ liệu hệ thống
+                        </h3>
+
+                        <p class="text-sm text-gray-500">
+                            Khu vực hiển thị các biểu đồ và số liệu thống kê dữ liệu.
+                        </p>
+
+                    </div>
+
+                </section>
+
+
+                <!-- ===================================== -->
+                <!-- MỤC 4: CÀI ĐẶT HỆ THỐNG -->
+                <!-- ===================================== -->
+
+                <section id="settings-section" class="hidden">
+
+                    <h2 class="text-lg font-bold text-[#1565c0] uppercase border-b-2 border-[#1565c0] pb-2 mb-6">
+                        Cài đặt hệ thống
+                    </h2>
+
+                    <div class="border border-gray-200 p-5 bg-[#f9fafb] rounded-sm">
+
+                        <h3 class="font-bold text-gray-800 mb-2">
+                            Cấu hình hệ thống
+                        </h3>
+
+                        <p class="text-sm text-gray-500">
+                            Khu vực quản lý các thiết lập của hệ thống.
+                        </p>
+
+                    </div>
+
+                </section>
+
+
+            </main>
+
+        </div>
+
     </div>
 
-    <!-- Gọi file Script -->
+
+    <!-- ===================================== -->
+    <!-- JAVASCRIPT CHUYỂN ĐỔI MENU SIDEBAR -->
+    <!-- ===================================== -->
+
+    <script>
+        function showSection(sectionId, clickedButton) {
+
+            // Danh sách các khu vực nội dung
+            const sections = [
+                'upload-section',
+                'database-section',
+                'statistics-section',
+                'settings-section'
+            ];
+
+            // Ẩn toàn bộ khu vực
+            sections.forEach(function(id) {
+
+                const section = document.getElementById(id);
+
+                if (section) {
+                    section.classList.add('hidden');
+                }
+
+            });
+
+
+            // Hiển thị khu vực được chọn
+            const selectedSection = document.getElementById(sectionId);
+
+            if (selectedSection) {
+                selectedSection.classList.remove('hidden');
+            }
+
+
+            // Danh sách các nút sidebar
+            const menuButtons = [
+                'menu-upload',
+                'menu-database',
+                'menu-statistics',
+                'menu-settings'
+            ];
+
+            // Reset trạng thái các nút menu
+            menuButtons.forEach(function(id) {
+
+                const button = document.getElementById(id);
+
+                if (button) {
+
+                    button.classList.remove(
+                        'text-[#1565c0]',
+                        'bg-blue-50/50'
+                    );
+
+                    button.classList.add('text-gray-700');
+
+                }
+
+            });
+
+
+            // Đánh dấu menu đang được chọn
+            if (clickedButton) {
+
+                clickedButton.classList.remove('text-gray-700');
+
+                clickedButton.classList.add(
+                    'text-[#1565c0]',
+                    'bg-blue-50/50'
+                );
+
+            }
+
+        }
+    </script>
+
+
+    <!-- Gọi file Script gốc -->
     <script src="script.js"></script>
+
 </body>
 </html>

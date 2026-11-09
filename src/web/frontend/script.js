@@ -1,18 +1,79 @@
-// Chặn trình duyệt tự mở file hoặc điều hướng khi người dùng kéo file
-document.addEventListener("dragover", (e) => { e.preventDefault(); }, true);
-document.addEventListener("drop", (e) => { e.preventDefault(); }, true);
+document.addEventListener("dragover", (e) => e.preventDefault(), true);
+document.addEventListener("drop", (e) => e.preventDefault(), true);
 
 document.addEventListener("DOMContentLoaded", () => {
-    // 1. Hiển thị ngày giờ hiện tại
-    const dateElement = document.getElementById("current-date");
-    if (dateElement) {
-        const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-        dateElement.textContent = new Date().toLocaleDateString('vi-VN', options);
+    const API_BASE_URL = "http://localhost:8000/api/v1";
+    
+    // Đổi lại sang localStorage để chống lỗi mất session khi F5 ở chế độ file:///
+    let currentUserToken = localStorage.getItem("auth_token");
+    let currentRole = localStorage.getItem("auth_role");
+
+    // --- QUẢN LÝ GIAO DIỆN ĐĂNG NHẬP ---
+    const loginScreen = document.getElementById("login-screen");
+    const mainApp = document.getElementById("main-app");
+    const loginForm = document.getElementById("login-form");
+    const logoutBtn = document.getElementById("logout-btn");
+    const userDisplay = document.getElementById("user-display");
+
+    function checkAuth() {
+        if (currentUserToken) {
+            loginScreen.classList.add("hidden");
+            mainApp.classList.remove("hidden");
+            if(userDisplay) {
+                userDisplay.textContent = `Xin chào, ${currentUserToken} (${currentRole})`;
+            }
+            // Gọi load log ngay khi xác nhận có token
+            setTimeout(() => {
+                loadSyncLogs(); 
+            }, 100);
+        } else {
+            loginScreen.classList.remove("hidden");
+            mainApp.classList.add("hidden");
+        }
     }
 
-    const API_BASE_URL = "http://localhost:8000/api/v1";
+    // Xử lý Form đăng nhập
+    if (loginForm) {
+        loginForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const user = document.getElementById("username").value;
+            const pass = document.getElementById("password").value;
 
-    // --- BIẾN TOÀN CỤC CHO PHÂN TRANG ---
+            try {
+                const res = await fetch(`${API_BASE_URL}/auth/login`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ username: user, password: pass })
+                });
+
+                if (res.ok) {
+                    const data = await res.json();
+                    localStorage.setItem("auth_token", data.token);
+                    localStorage.setItem("auth_role", data.role);
+                    currentUserToken = data.token;
+                    currentRole = data.role;
+                    checkAuth();
+                } else {
+                    alert("Sai tài khoản hoặc mật khẩu! Vui lòng thử lại.");
+                }
+            } catch (err) {
+                alert("Không thể kết nối đến máy chủ");
+            }
+        });
+    }
+
+    // Xử lý Đăng xuất
+    if (logoutBtn) {
+        logoutBtn.addEventListener("click", () => {
+            localStorage.removeItem("auth_token");
+            localStorage.removeItem("auth_role");
+            currentUserToken = null;
+            currentRole = null;
+            window.location.reload(); 
+        });
+    }
+
+    // --- BIẾN PHÂN TRANG ---
     let allLogs = [];
     let currentPage = 1;
     const rowsPerPage = 5;
@@ -24,235 +85,137 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (dropzone && fileInput) {
         dropzone.addEventListener("click", (e) => {
-            e.preventDefault();
-            e.stopPropagation();
+            e.preventDefault(); e.stopPropagation();
             fileInput.click();
         });
-
         dropzone.addEventListener("dragover", (e) => {
-            e.preventDefault();
-            dropzone.classList.add("bg-gray-200", "border-blue-500");
+            e.preventDefault(); dropzone.classList.add("bg-gray-200", "border-blue-500");
         });
-
-        dropzone.addEventListener("dragleave", () => {
-            dropzone.classList.remove("bg-gray-200", "border-blue-500");
-        });
-
+        dropzone.addEventListener("dragleave", () => dropzone.classList.remove("bg-gray-200", "border-blue-500"));
         dropzone.addEventListener("drop", (e) => {
-            e.preventDefault();
-            e.stopPropagation();
+            e.preventDefault(); e.stopPropagation();
             dropzone.classList.remove("bg-gray-200", "border-blue-500");
-            const files = e.dataTransfer.files;
-            handleFiles(files);
+            handleFiles(e.dataTransfer.files);
         });
-
         fileInput.addEventListener("change", (e) => {
-            const files = e.target.files;
-            handleFiles(files);
+            handleFiles(e.target.files);
             fileInput.value = "";
         });
     }
 
     function handleFiles(files) {
         if (files && files.length > 0) {
-            let fileNames = Array.from(files).map(f => f.name).join(", ");
-            if (fileList) {
-                fileList.innerHTML = `<span class="text-blue-600">Đang xử lý tải lên: ${fileNames}...</span>`;
-            }
-            Array.from(files).forEach(file => {
-                uploadToBackend(file);
-            });
+            if (fileList) fileList.innerHTML = `<span class="text-blue-600">Đang xử lý tải lên...</span>`;
+            Array.from(files).forEach(file => uploadToBackend(file));
         }
     }
 
     async function uploadToBackend(file) {
+        if (!currentUserToken) {
+            alert("Lỗi: Không tìm thấy phiên đăng nhập. Vui lòng F5 lại trang.");
+            return;
+        }
+
         const formData = new FormData();
         formData.append("file", file);
 
         try {
             const response = await fetch(`${API_BASE_URL}/ingest/upload`, {
                 method: "POST",
+                headers: {
+                    "x-user-token": currentUserToken
+                },
                 body: formData
             });
 
             if (response.ok) {
-                if (fileList) {
-                    fileList.innerHTML = `<span class="text-green-600">Đã tải lên thành công: ${file.name}. Đã trigger Airflow DAG!</span>`;
-                }
-                loadSyncLogs(); // Load lại bảng sau khi upload
-            } else {
-                if (fileList) {
-                    fileList.innerHTML = `<span class="text-red-600">Lỗi từ máy chủ khi xử lý file: ${file.name}</span>`;
-                }
+                if (fileList) fileList.innerHTML = `<span class="text-green-600">Upload thành công!</span>`;
+                loadSyncLogs();
             }
         } catch (error) {
-            console.error("Lỗi Ingestion API:", error);
-            if (fileList) {
-                fileList.innerHTML = `<span class="text-red-600">Mất kết nối tới Backend API.</span>`;
-            }
+            console.error(error);
         }
     }
 
-    // --- XỬ LÝ FORM KẾT NỐI DB ---
-    const dbForm = document.getElementById("db-form");
-    if (dbForm) {
-        const testConnectionBtn = dbForm.querySelector('button[type="button"]');
-        if (testConnectionBtn) {
-            testConnectionBtn.addEventListener("click", async (e) => {
-                e.preventDefault();
-                const payload = getFormData();
-                testConnectionBtn.textContent = "Đang kiểm tra...";
-                try {
-                    const response = await fetch(`${API_BASE_URL}/ingest/test-connection`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify(payload)
-                    });
-                    if (response.ok) alert("Kết nối tới Cơ sở dữ liệu thành công!");
-                    else alert("Kết nối thất bại.");
-                } catch (error) {
-                    alert("Lỗi kết nối tới hệ thống Backend.");
-                } finally {
-                    testConnectionBtn.textContent = "Kiểm tra kết nối";
-                }
-            });
-        }
-
-        dbForm.addEventListener("submit", async (e) => {
+    // --- LẤY DỮ LIỆU & PHÂN TRANG ---
+    const tableBody = document.getElementById("table-body");
+    const reloadBtn = document.getElementById("reload-btn");
+    
+    if (reloadBtn) {
+        reloadBtn.addEventListener("click", (e) => {
             e.preventDefault();
-            const payload = getFormData();
-            try {
-                const response = await fetch(`${API_BASE_URL}/ingest/connect-db`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(payload)
-                });
-                if (response.ok) {
-                    alert("Thông tin kết nối đã được lưu.");
-                    dbForm.reset();
-                    loadSyncLogs();
-                } else {
-                    alert("Có lỗi xảy ra khi lưu thông tin cấu hình.");
-                }
-            } catch (error) {
-                alert("Lỗi kết nối tới hệ thống Backend.");
-            }
+            loadSyncLogs();
         });
     }
 
-    function getFormData() {
-        const inputs = dbForm ? dbForm.querySelectorAll('input') : [];
-        return {
-            host: inputs[0] ? inputs[0].value : '',
-            port: inputs[1] ? inputs[1].value : '',
-            username: inputs[2] ? inputs[2].value : '',
-            password: inputs[3] ? inputs[3].value : '',
-            database: inputs[4] ? inputs[4].value : ''
-        };
+    const prevBtn = document.getElementById("prev-btn");
+    const nextBtn = document.getElementById("next-btn");
+    const pageInfoSpan = document.getElementById("page-info");
+
+    if (prevBtn && nextBtn) {
+        prevBtn.addEventListener("click", () => {
+            if (currentPage > 1) { currentPage--; renderTable(); }
+        });
+        nextBtn.addEventListener("click", () => {
+            const totalPages = Math.ceil(allLogs.length / rowsPerPage) || 1;
+            if (currentPage < totalPages) { currentPage++; renderTable(); }
+        });
     }
 
-    // --- XỬ LÝ NÚT TẢI LẠI TRANG BẢNG ---
-    const tableBody = document.getElementById("table-body");
-    const buttons = document.querySelectorAll('button');
-    buttons.forEach(btn => {
-        if (btn.textContent.includes("Tải lại dữ liệu")) {
-            btn.addEventListener("click", (e) => {
-                e.preventDefault();
-                loadSyncLogs();
-            });
-        }
-    });
-
-    // --- SETUP NÚT BẤM PHÂN TRANG (< Trước / Tiếp >) ---
-    const paginationContainer = document.querySelector('.mt-4.flex.justify-end');
-    let pageInfoSpan, prevBtn, nextBtn;
-    
-    if (paginationContainer) {
-        pageInfoSpan = paginationContainer.querySelector('span');
-        const btns = paginationContainer.querySelectorAll('button');
-        if (btns.length >= 2) {
-            prevBtn = btns[0];
-            nextBtn = btns[1];
-
-            // Nút lùi trang
-            prevBtn.addEventListener("click", (e) => {
-                e.preventDefault();
-                if (currentPage > 1) {
-                    currentPage--;
-                    renderTable();
-                }
-            });
-
-            // Nút tiến trang
-            nextBtn.addEventListener("click", (e) => {
-                e.preventDefault();
-                const totalPages = Math.ceil(allLogs.length / rowsPerPage) || 1;
-                if (currentPage < totalPages) {
-                    currentPage++;
-                    renderTable();
-                }
-            });
-        }
-    }
-
-    // --- GỌI API LẤY LOGS ---
     async function loadSyncLogs() {
-        if (!tableBody) return;
+        if (!tableBody || !currentUserToken) return;
+        
         try {
-            const response = await fetch(`${API_BASE_URL}/logs/recent`);
+            const response = await fetch(`${API_BASE_URL}/logs/recent`, {
+                headers: {
+                    "x-user-token": currentUserToken
+                }
+            });
+            
             if (response.ok) {
                 allLogs = await response.json();
-                currentPage = 1; // Luôn quay về trang 1 khi có dữ liệu mới
                 renderTable();
+            } else {
+                console.error("Backend từ chối token hoặc token hết hạn.");
             }
         } catch (error) {
-            console.error("Không thể tải logs:", error);
+            console.error("Lỗi khi tải logs:", error);
         }
     }
 
-    // --- HIỂN THỊ DỮ LIỆU CÓ PHÂN TRANG ---
     function renderTable() {
         if (!tableBody) return;
         tableBody.innerHTML = "";
-
         const totalPages = Math.ceil(allLogs.length / rowsPerPage) || 1;
 
-        // Cập nhật chữ "Trang X / Y"
-        if (pageInfoSpan) {
-            pageInfoSpan.textContent = `Trang ${currentPage} / ${totalPages}`;
-        }
+        if (pageInfoSpan) pageInfoSpan.textContent = `Trang ${currentPage} / ${totalPages}`;
 
-        // Làm mờ nút nếu hết trang
         if (prevBtn && nextBtn) {
             prevBtn.style.opacity = currentPage === 1 ? '0.4' : '1';
-            prevBtn.style.cursor = currentPage === 1 ? 'not-allowed' : 'pointer';
-            
             nextBtn.style.opacity = currentPage === totalPages ? '0.4' : '1';
-            nextBtn.style.cursor = currentPage === totalPages ? 'not-allowed' : 'pointer';
         }
 
-        // Trường hợp rỗng
         if (!allLogs || allLogs.length === 0) {
-            tableBody.innerHTML = `
-                <tr>
-                    <td colspan="5" class="text-center py-4 text-gray-500">
-                        Chưa có nhật ký nào
-                    </td>
-                </tr>`;
+            tableBody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-gray-500">Chưa có nhật ký nào</td></tr>`;
             return;
         }
 
-        // Cắt dữ liệu 5 dòng dựa theo trang hiện tại
-        const startIndex = (currentPage - 1) * rowsPerPage;
-        const endIndex = startIndex + rowsPerPage;
-        const currentData = allLogs.slice(startIndex, endIndex);
+        if (currentPage > totalPages) {
+            currentPage = totalPages;
+        }
 
-        // Render HTML
+        const startIndex = (currentPage - 1) * rowsPerPage;
+        const currentData = allLogs.slice(startIndex, startIndex + rowsPerPage);
+
         currentData.forEach((row, index) => {
+            // Calculate a local sequential index (STT) starting from 1 for the newest item
+            // Since allLogs is ordered DESC by ID, the first item in the array is the newest.
+            const displaySTT = allLogs.length - (startIndex + index);
+            
             const tr = document.createElement("tr");
-            tr.className = index % 2 === 0 ? "bg-white hover:bg-[#eef2f5]" : "bg-gray-50 hover:bg-[#eef2f5]";
+            tr.className = index % 2 === 0 ? "bg-white" : "bg-gray-50";
             tr.innerHTML = `
-                <td class="text-center border border-gray-300 p-2">${row.id}</td>
+                <td class="text-center border border-gray-300 p-2">${displaySTT}</td>
                 <td class="font-bold text-blue-700 border border-gray-300 p-2">${row.source}</td>
                 <td class="border border-gray-300 p-2">${row.user}</td>
                 <td class="border border-gray-300 p-2 text-center">${row.time}</td>
@@ -262,6 +225,6 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    // --- TẢI DỮ LIỆU LẦN ĐẦU TIÊN MỞ TRANG ---
-    loadSyncLogs();
+    // Bắt đầu quy trình kiểm tra xác thực khi load web
+    checkAuth();
 });

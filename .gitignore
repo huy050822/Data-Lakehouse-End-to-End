@@ -15,3 +15,5 @@ airflow.cfg
 derby.log
 
 .vscode/
+
+database.db
