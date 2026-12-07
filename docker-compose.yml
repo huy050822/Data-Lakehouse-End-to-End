@@ -1,123 +1,197 @@
-version: '3.8'
-
-x-airflow-common: &airflow-common
-  image: apache/airflow:2.7.2
-  environment:
-    &airflow-common-env
-    AIRFLOW__CORE__EXECUTOR: LocalExecutor
-    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
-    AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
-    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'true'
-    _PIP_ADDITIONAL_REQUIREMENTS: 'minio'
-    AIRFLOW__WEBSERVER__SECRET_KEY: 'this_is_a_very_secret_key'
-    AIRFLOW__API__AUTH_BACKENDS: 'airflow.api.auth.backend.basic_auth,airflow.api.auth.backend.session'
-  volumes:
-    - ./dags:/opt/airflow/dags
-    - ./logs:/opt/airflow/logs
-    - ./plugins:/opt/airflow/plugins
-    - ./data:/opt/airflow/data  # Mount thư mục data chứa JSON/CSV vào Airflow
-  depends_on:
-    postgres:
-      condition: service_healthy
-
 services:
-  # 1. Database cho Airflow
   postgres:
     image: postgres:13
+    container_name: danang-postgres
+    restart: unless-stopped
+    command: >
+      postgres
+      -c max_connections=150
+      -c shared_buffers=256MB
+      -c work_mem=8MB
     environment:
       POSTGRES_USER: airflow
       POSTGRES_PASSWORD: airflow
       POSTGRES_DB: airflow
+    volumes:
+      - postgres-db-volume:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "airflow"]
       interval: 5s
-      retries: 5
-    ports:
-      - "5432:5432"
-    volumes:              
-      - postgres_data:/var/lib/postgresql/data  
+      timeout: 5s
+      retries: 10
 
-  # 2. Khởi tạo Database và User Admin cho Airflow
-  airflow-init:
-    <<: *airflow-common
-    command: version
+  minio:
+    image: pgsty/minio:latest
+    container_name: danang-minio
+    restart: unless-stopped
+
+    command: server /data --console-address ":9001"
+
     environment:
-      <<: *airflow-common-env
-      _AIRFLOW_DB_UPGRADE: 'true'
-      _AIRFLOW_WWW_USER_CREATE: 'true'
-      _AIRFLOW_WWW_USER_USERNAME: admin
-      _AIRFLOW_WWW_USER_PASSWORD: admin
+      MINIO_ROOT_USER: admin
+      MINIO_ROOT_PASSWORD: password123
+
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+
+    volumes:
+      - minio-data:/data
+
+  airflow-init:
+    build:
+      context: .
+      dockerfile: Dockerfile.airflow
+
+    image: danang-airflow:2.7.2
+    container_name: danang-airflow-init
+
     depends_on:
       postgres:
         condition: service_healthy
 
-  # 3. Giao diện Web của Airflow
+    environment: &airflow-common-env
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+      AIRFLOW__API__AUTH_BACKENDS: airflow.api.auth.backend.basic_auth
+      AIRFLOW__WEBSERVER__SECRET_KEY: "replace-with-your-secret-key"
+      PYTHONPATH: /opt/airflow
+
+      AIRFLOW__SCHEDULER__SCHEDULER_HEARTBEAT_SEC: "1"
+      AIRFLOW__SCHEDULER__JOB_HEARTBEAT_SEC: "2"
+      AIRFLOW__SCHEDULER__PROCESSOR_POLL_INTERVAL: "1"
+      AIRFLOW__CORE__PARALLELISM: "4"
+      AIRFLOW__CORE__MAX_ACTIVE_TASKS_PER_DAG: "4"
+
+      AIRFLOW__SCHEDULER__PARSING_PROCESSES: "1"
+      AIRFLOW__WEBSERVER__WORKERS: "2"
+      AIRFLOW__SCHEDULER__MIN_FILE_PROCESS_INTERVAL: "30"
+
+    volumes: &airflow-volumes
+      - ./dags:/opt/airflow/dags
+      - ./logs:/opt/airflow/logs
+      - ./plugins:/opt/airflow/plugins
+
+    command: >
+      bash -c "airflow db migrate &&
+      (airflow users create
+      --username admin
+      --password admin
+      --firstname Admin
+      --lastname User
+      --role Admin
+      --email admin@example.com || true)"
+
+    restart: "no"
+
   airflow-webserver:
-    <<: *airflow-common
-    command: webserver
-    ports:
-      - "8080:8080"
-    healthcheck:
-      test: ["CMD", "curl", "--fail", "http://localhost:8080/health"]
-      interval: 10s
-      timeout: 10s
-      retries: 5
-    depends_on:
-      airflow-init:
-        condition: service_completed_successfully
+    build:
+      context: .
+      dockerfile: Dockerfile.airflow
 
-  # 4. Scheduler của Airflow (Lên lịch chạy)
-  airflow-scheduler:
-    <<: *airflow-common
-    command: scheduler
-    depends_on:
-      airflow-init:
-        condition: service_completed_successfully
+    image: danang-airflow:2.7.2
+    container_name: danang-airflow-webserver
 
-  # 5. Trino Distributed SQL Query Engine
-  trino:
-    image: trinodb/trino:latest
-    container_name: trino-coordinator
-    ports:
-      - "8081:8080"
-    volumes:
-      - ./trino/etc/catalog:/etc/trino/catalog
-    depends_on:
-      - minio
-
-  # 6. MinIO S3 Object Storage (Bronze & Lakehouse Zone)
-  minio:
-    image: pgsty/minio:latest
-    ports:
-      - "9000:9000"  # Cổng API
-      - "9001:9001"  # Cổng UI (Console)
-    environment:
-      MINIO_ROOT_USER: admin
-      MINIO_ROOT_PASSWORD: password123
-    command: server /data --console-address ":9001"
-    volumes:
-      - minio_data:/data
-
-  # 7. Apache Superset (Build từ requirements-local.txt)
-  superset:
-    build: .
-    container_name: superset
-    ports:
-      - "8088:8088"
-    environment:
-      - SUPERSET_LOAD_EXAMPLES=no
-      - SUPERSET_SECRET_KEY=zFH8sT3vW7xZ9qK2mP5dF1gH4jL6bN8vC1xQ3zE5rT7yU9iO2pA4sD6fG8hJ0kL=
-      - SUPERSET_HOME=/app/superset_home
-      - SESSION_COOKIE_SAMESITE=Lax
-      - SESSION_COOKIE_SECURE=False
-      - PERMANENT_SESSION_LIFETIME=86400
-    volumes:
-      - superset_home:/app/superset_home
-    depends_on:
-      - trino
     restart: unless-stopped
 
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+    environment: *airflow-common-env
+
+    volumes: *airflow-volumes
+
+    ports:
+      - "8080:8080"
+
+    command: webserver
+
+  
+  airflow-scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile.airflow
+
+    image: danang-airflow:2.7.2
+    container_name: danang-airflow-scheduler
+
+    restart: unless-stopped
+
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+    environment: *airflow-common-env
+
+    volumes: *airflow-volumes
+
+    command: scheduler
+
+  spark:
+    build:
+      context: .
+      dockerfile: Dockerfile.spark
+
+    image: danang-spark:3.5.6
+    container_name: danang-spark
+    restart: unless-stopped
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_started
+
+    environment:
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: admin
+      MINIO_SECRET_KEY: password123
+      MINIO_SECURE: "false"
+
+      BRONZE_BUCKET: bronze-danang
+
+      ICEBERG_WAREHOUSE_BUCKET: danang-lakehouse
+      ICEBERG_WAREHOUSE: s3://danang-lakehouse/iceberg_data/
+
+      ICEBERG_JDBC_URL: jdbc:postgresql://postgres:5432/airflow
+      ICEBERG_JDBC_USER: airflow
+      ICEBERG_JDBC_PASSWORD: airflow
+
+      ICEBERG_CATALOG_NAME: iceberg
+      ICEBERG_NAMESPACE: danang_lakehouse
+
+      ICEBERG_VERSION: "1.6.1"
+      SPARK_LOCAL_IP: 127.0.0.1
+
+    volumes:
+      - ./src:/opt/project/src
+      - spark-ivy-cache:/root/.ivy2
+
+    ports:
+      - "8090:8090"
+
+  
+  trino:
+    image: trinodb/trino:latest
+    container_name: danang-trino
+
+    restart: unless-stopped
+
+    ports:
+      - "8081:8080"
+
+    volumes:
+      - ./trino/etc/catalog:/etc/trino/catalog:ro
+
+    depends_on:
+      - postgres
+      - minio
+
+
 volumes:
-  minio_data:
-  superset_home:
-  postgres_data:
+  postgres-db-volume:
+  minio-data:
+  spark-ivy-cache:

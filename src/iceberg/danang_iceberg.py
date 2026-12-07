@@ -1,32 +1,80 @@
-from pyspark.sql import DataFrame, SparkSession
+import re
 
-class IcebergWriter:
 
-    def __init__(self, spark: SparkSession, catalog_name: str = "iceberg", namespace: str = "danang_lakehouse"):
-        self.spark = spark
-        self.catalog_name = catalog_name
-        self.namespace = namespace
-        self._ensure_namespace_exists()
+def clean_identifier(value: str) -> str:
 
-    def _ensure_namespace_exists(self):
-        """Khởi tạo database/namespace trong JDBC catalog nếu chưa có."""
-        self.spark.sql(f"CREATE NAMESPACE IF NOT EXISTS {self.catalog_name}.{self.namespace}")
+    value = str(value).strip().lower()
 
-    def write_table(self, df: DataFrame, table_name: str, mode: str = "create_or_replace", partition_cols: list = None):
-        """Ghi DataFrame thành bảng Iceberg với định dạng Parquet."""
-        full_table_name = f"{self.catalog_name}.{self.namespace}.{table_name}"
-        print(f"--> Đang ghi bảng Iceberg: {full_table_name}...")
+    value = re.sub(
+        r"[^a-zA-Z0-9_]",
+        "_",
+        value
+    )
 
-        writer = df.writeTo(full_table_name).tableProperty("write.format.default", "parquet")
+    value = re.sub(
+        r"_+",
+        "_",
+        value
+    )
 
-        if partition_cols:
-            writer = writer.partitionedBy(*partition_cols)
+    value = value.strip("_")
 
-        if mode == "create_or_replace":
-            writer.createOrReplace()
-        elif mode == "append":
-            writer.append()
+    if not value:
+
+        value = "column"
+
+    if value[0].isdigit():
+
+        value = "col_" + value
+
+    return value
+
+
+def clean_columns(df):
+
+    seen = {}
+
+    new_names = []
+
+    for old_name in df.columns:
+
+        base = clean_identifier(old_name)
+
+        count = seen.get(base, 0)
+
+        seen[base] = count + 1
+
+        if count == 0:
+
+            new_name = base
+
         else:
-            raise ValueError(f"Chế độ ghi '{mode}' không được hỗ trợ.")
 
-        print(f"--> Hoàn tất ghi bảng: {full_table_name}")
+            new_name = f"{base}_{count + 1}"
+
+        new_names.append(new_name)
+
+    for old, new in zip(
+        df.columns,
+        new_names
+    ):
+
+        if old != new:
+
+            df = df.withColumnRenamed(
+                old,
+                new
+            )
+
+    return df
+
+
+def write_new_table(df, full_table_name: str):
+
+    # create() không overwrite bảng đã tồn tại.
+
+    df.writeTo(
+        full_table_name
+    ).using(
+        "iceberg"
+    ).create()

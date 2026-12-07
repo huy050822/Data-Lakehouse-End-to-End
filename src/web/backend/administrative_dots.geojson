@@ -1,0 +1,23 @@
+{
+    "type": "FeatureCollection",
+    "features": [
+        {
+            "type": "Feature",
+            "properties": {
+                "id": "dot_1796009445596",
+                "name": "Trung tâm Hành chính thành phố Đà Nẵng",
+                "type": "khac",
+                "dia_chi": "24 Trần Phú, Hải Châu, Đà Nẵng, Việt Nam",
+                "sdt": "02363555989",
+                "created_at": "10:30:45 30/11/2026"
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    108.2227623202877,
+                    16.077070008877484
+                ]
+            }
+        }
+    ]
+}

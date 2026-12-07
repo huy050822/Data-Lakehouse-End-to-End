@@ -1,72 +1,113 @@
+import requests
+
+from datetime import datetime, timedelta
 
 from airflow import DAG
+
 from airflow.operators.python import PythonOperator
-from datetime import datetime, timedelta
-from minio import Minio
-
-default_args = {
-    "owner": "airflow",
-    "depends_on_past": False,
-    "retries": 1,
-    "retry_delay": timedelta(minutes=1),
-}
 
 
-def validate_bronze_object(**context):
+SPARK_API = "http://spark:8090/ingest"
 
-    # Lấy thông tin file từ FastAPI gửi qua DAG Config
+
+def run_spark_ingestion(**context):
+
     dag_run = context.get("dag_run")
+
     conf = dag_run.conf or {}
 
-    bucket_name = conf.get("bucket")
-    object_key = conf.get("object_key")
-    filename = conf.get("filename")
+    required_fields = [
+        "bucket",
+        "object_key",
+        "filename"
+    ]
 
-    if not bucket_name or not object_key:
+    missing = [
+
+        key
+
+        for key in required_fields
+
+        if not conf.get(key)
+
+    ]
+
+    if missing:
+
         raise ValueError(
-            "Missing bucket or object_key in DAG configuration."
+            f"Missing DAG conf fields: {missing}"
         )
 
-    client = Minio(
-        "minio:9000",
-        access_key="admin",
-        secret_key="password123",
-        secure=False,
+    payload = {
+
+        "bucket": conf["bucket"],
+
+        "object_key": conf["object_key"],
+
+        "filename": conf["filename"]
+
+    }
+
+    response = requests.post(
+
+        SPARK_API,
+
+        json=payload,
+
+        timeout=(10, 3600)
+
     )
 
-    # Kiểm tra file đã tồn tại trong MinIO Bronze
-    try:
-        object_info = client.stat_object(
-            bucket_name,
-            object_key,
-        )
+    response.raise_for_status()
 
-        print("========== BRONZE OBJECT ==========")
-        print(f"Filename: {filename}")
-        print(f"Bucket: {bucket_name}")
-        print(f"Object key: {object_key}")
-        print(f"Size: {object_info.size} bytes")
-        print("Status: File exists in MinIO Bronze")
-        print("===================================")
+    result = response.json()
 
-    except Exception as e:
-        raise RuntimeError(
-            f"Cannot find object in MinIO: "
-            f"{bucket_name}/{object_key}. Error: {e}"
-        )
+    print(
+        "Spark ingestion result:",
+        result
+    )
+
+    return result
 
 
 with DAG(
+
     dag_id="ingest_danang_data_to_bronze",
-    default_args=default_args,
-    description="Validate uploaded Da Nang data in MinIO Bronze Zone",
+
+    description="MinIO Bronze to Iceberg ingestion",
+
+    start_date=datetime(2026, 1, 1),
+
     schedule_interval=None,
-    start_date=datetime(2023, 1, 1),
+
     catchup=False,
-    tags=["danang", "bronze", "minio"],
+
+    default_args={
+
+        "owner": "airflow",
+
+        "depends_on_past": False,
+
+        "retries": 1,
+
+        "retry_delay": timedelta(
+            minutes=1
+        )
+
+    },
+
+    tags=[
+        "minio",
+        "spark",
+        "iceberg"
+    ]
+
 ) as dag:
 
-    validate_bronze_task = PythonOperator(
-        task_id="validate_bronze_object",
-        python_callable=validate_bronze_object,
+    spark_ingestion = PythonOperator(
+
+        task_id="spark_ingestion",
+
+        python_callable=run_spark_ingestion
+
     )

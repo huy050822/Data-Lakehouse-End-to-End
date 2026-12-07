@@ -1,0 +1,12 @@
+services:
+  mediamtx:
+    image: bluenviron/mediamtx:latest
+    container_name: danang-mediamtx
+    restart: unless-stopped
+    ports:
+      - "8554:8554"     # Nhận luồng RTSP
+      - "1935:1935"     # Nhận luồng RTMP (camera IoT đẩy từ xa)
+      - "8888:8888"     # Xuất HLS (.m3u8) cho hls.js
+      - "8889:8889"     # Xuất WebRTC (Iframe độ trễ < 1 giây)
+    environment:
+      - MTX_HLSALLOWORIGIN=http://localhost:8106
