@@ -20,42 +20,44 @@ Nền tảng quản trị dữ liệu tích hợp kiến trúc Data Lakehouse (M
 
 ## 2. Cấu trúc thư mục
 
+```text
 project_demo/
-├── docker-compose.yml            # Khởi chạy Postgres, MinIO, Airflow, Spark, Trino
-├── Dockerfile.airflow            # Image Airflow 2.7.2 + Java 17 + PySpark
-├── Dockerfile.spark              # Image Spark Ingestion API (cổng 8090)
+├── docker-compose.yml              # Khởi chạy Postgres, MinIO, Airflow, Spark, Trino
+├── Dockerfile.airflow              # Image Airflow 2.7.2 + Java 17 + PySpark
+├── Dockerfile.spark                # Image Spark Ingestion API (cổng 8090)
 ├── dags/
-│   └── danang_data_dag.py        # DAG điều phối ingest_danang_data_to_bronze
+│   └── danang_data_dag.py          # DAG điều phối ingest_danang_data_to_bronze
 ├── trino/
 │   └── etc/catalog/
-│       └── iceberg.properties    # Cấu hình Trino kết nối Postgres Catalog & MinIO
+│       └── iceberg.properties      # Cấu hình Trino kết nối Postgres Catalog & MinIO
 ├── src/
 │   ├── iceberg/
-│   │   └── danang_iceberg.py     # Chuẩn hóa tên cột SQL & ghi bảng Iceberg
+│   │   └── danang_iceberg.py       # Chuẩn hóa tên cột SQL & ghi bảng Iceberg
 │   └── spark/
-│       ├── spark_api.py          # FastAPI nội bộ cho Spark (có threading.Lock)
-│       ├── danang_session.py     # Khởi tạo SparkSession (Iceberg + MinIO + JDBC)
-│       ├── file_reader.py        # Bộ đọc CSV, JSON, XLS và XLSX streaming
-│       ├── ingestion.py          # Luồng tải từ MinIO -> Spark -> Iceberg
-│       └── danang_transformers.py# Module chuẩn hóa nghiệp vụ & Citizen 360
+│       ├── spark_api.py            # FastAPI nội bộ cho Spark (có threading.Lock)
+│       ├── danang_session.py       # Khởi tạo SparkSession (Iceberg + MinIO + JDBC)
+│       ├── file_reader.py          # Bộ đọc CSV, JSON, XLS và XLSX streaming
+│       ├── ingestion.py            # Luồng tải từ MinIO -> Spark -> Iceberg
+│       └── danang_transformers.py  # Module chuẩn hóa nghiệp vụ & Citizen 360
 ├── backend/
-│   ├── .env                      # Biến môi trường bắt buộc (tự tạo theo mục 4.2)
-│   ├── settings.py               # Nạp cấu hình từ backend/.env
-│   ├── security.py               # PBKDF2-SHA256, HttpOnly Session, CSRF, Rate limit/DDoS
-│   ├── main.py                   # FastAPI chính: Auth, Upload, Logs, Urban Dots GIS
-│   ├── analytics.py              # Router /api/v1/analytics (Trino + Cache + Phân quyền)
-│   └── camera.py                 # Router /api/v1/cameras (Video Wall + Media HTTP 206)
+│   ├── .env                        # Biến môi trường bắt buộc (tự tạo theo Mục 4 - Bước 2)
+│   ├── settings.py                 # Nạp cấu hình từ backend/.env
+│   ├── security.py                 # PBKDF2-SHA256, HttpOnly Session, CSRF, Rate limit/DDoS
+│   ├── main.py                     # FastAPI chính: Auth, Upload, Logs, Urban Dots GIS
+│   ├── analytics.py                # Router /api/v1/analytics (Trino + Cache + Phân quyền)
+│   └── camera.py                   # Router /api/v1/cameras (Video Wall + Media HTTP 206)
 └── frontend/
-    ├── index.html                # Giao diện chính (ES Module)
-    ├── style.css                 # Style bổ trợ
-    ├── all_wards_merged.geojson  # Dữ liệu ranh giới hành chính & thông tin phường/xã
+    ├── index.html                  # Giao diện chính (ES Module)
+    ├── style.css                   # Style bổ trợ
+    ├── all_wards_merged.geojson    # Dữ liệu ranh giới hành chính & thông tin phường/xã
     └── js/
-        ├── main.js               # Điểm khởi chạy ứng dụng
-        ├── core/                 # config.js, auth.js, navigation.js, sync-logs.js
-        ├── ingestion/            # upload.js
-        ├── analytics/            # analytics.js, chart-builder.js, chart-renderer.js, chart-export.js
-        ├── map/                  # urban-map.js, map-layers.js, facility-management.js, map-import.js
-        └── cameras/              # camera.js
+        ├── main.js                 # Điểm khởi chạy ứng dụng
+        ├── core/                   # config.js, auth.js, navigation.js, sync-logs.js
+        ├── ingestion/              # upload.js
+        ├── analytics/              # analytics.js, chart-builder.js, chart-renderer.js, chart-export.js
+        ├── map/                    # urban-map.js, map-layers.js, facility-management.js, map-import.js
+        └── cameras/                # camera.js
+```
 
 
 
